@@ -1,8 +1,9 @@
 @echo off
 cd /d "%~dp0"
-if exist "..\.venv\Scripts\python.exe" (
-  "..\.venv\Scripts\python.exe" server.py --open
-  exit /b
+where python >nul 2>nul
+if errorlevel 1 (
+  "..\.venv\Scripts\python.exe" launch.py
+) else (
+  python launch.py
 )
-python server.py --open
 pause

@@ -63,13 +63,14 @@ def chat(tok, user):
 
 
 @torch.no_grad()
-def reply(model, tok, users, max_new_tokens=12, batch=16):
+def reply(model, tok, users, max_new_tokens=12, batch=16, speech=False):
     dev = next(model.parameters()).device
     outs = []
     for s in range(0, len(users), batch):
         texts = [chat(tok, u) for u in users[s:s + batch]]
         enc = tok(texts, return_tensors='pt', padding=True, return_token_type_ids=False).to(dev)
-        gen = model.generate(**enc, max_new_tokens=max_new_tokens, do_sample=False,
+        settings = dict(do_sample=True, temperature=0.82, top_p=0.91, repetition_penalty=1.1) if speech else dict(do_sample=False)
+        gen = model.generate(**enc, max_new_tokens=max_new_tokens, **settings,
                              pad_token_id=tok.pad_token_id)
         new = gen[:, enc['input_ids'].shape[1]:]
         outs += tok.batch_decode(new, skip_special_tokens=True)

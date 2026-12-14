@@ -32,7 +32,7 @@ def boot(args):
         print(mode,args.model,flush=True)
         loaded, tok = qwen.load(args.model, revision=qwen.REVISION if args.model == qwen.MODEL else None, device=args.device)
         model = loaded
-        mode = 'QWEN ONLINE'
+        mode = 'QWEN • '+str(model.device).upper()
         print(mode, model.device, flush=True)
     except Exception:
         mode = 'LOAD FAILED • SEE TERMINAL'
@@ -59,15 +59,15 @@ Current location and event: {job['scene']}"""
     options = job.get('options')
     if options:
         prompt = base+'\nPick the most useful or interesting next move. Consider your money, recent experiences and people nearby. Avoid repeating yourself. Return just one option number.\n'+'\n'.join(f'{i+1}. {s}' for i,s in enumerate(options))
-        raw = qwen.reply(model,tok,[prompt],max_new_tokens=8)[0]
+        raw = qwen.reply(model,tok,[prompt],max_new_tokens=1)[0]
         m = re.search(r'\b(\d+)\b',raw)
         idx = int(m[1])-1 if m else -1
         print(name,'choice',repr(raw),flush=True)
         return {'index':idx if 0<=idx<len(options) else None}
     prompt = base+f"""
-You are speaking to {job['to']}. Last words: {job['last']}
-Give only your spoken reply in English, one short line under 16 words. Sound like a real tired friend in a bar. Dry Finnish understatement, plain words, a concrete detail. Sometimes just be kind. No narration, no speaker label, no advice. Respond directly, don't repeat."""
-    raw = qwen.reply(model,tok,[prompt],max_new_tokens=52)[0]
+{job['last'] or 'Start a conversation about what just happened.'}
+Speak as {name} to {job['to']}. Give just one line in English, 6 to 12 words. Use first person. Answer in your own words with dry Finnish humour. Add a new detail. Never narrate scenery or quote the event."""
+    raw = qwen.reply(model,tok,[prompt],max_new_tokens=24, speech=True)[0]
     line = clean(raw,name)
     print(name,'says',repr(raw),'->',repr(line),flush=True)
     return {'line':line}
@@ -92,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
         path=self.path.split('?')[0]
         if path=='/status':
             return self.send(dict(mode=mode,ready=model is not None))
-        file={'/':'index.html','/index.html':'index.html','/map.js':'map.js','/pixels.js':'pixels.js','/town.js':'town.js','/life.js':'life.js'}.get(path)
+        file={'/':'index.html','/index.html':'index.html','/map.js':'map.js','/score.js':'score.js','/pixels.js':'pixels.js','/town.js':'town.js','/life.js':'life.js'}.get(path)
         if file:
             return self.send((root/file).read_bytes(),'text/html' if file.endswith('html') else 'text/javascript')
         self.send_error(404)

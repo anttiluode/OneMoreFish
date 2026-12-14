@@ -1,7 +1,8 @@
 const assert=require('node:assert/strict'),{Life,people}=require('./life');
 let game=new Life(),p=game.actor;
 function doIt(k){let m=game.options().find(x=>x.k===k);assert(m);game.resolve(m)}
-p.cash=0;doIt('store');assert.equal(p.cash,0);doIt('find');let n=p.bottles;doIt('return');assert.equal(p.cash,20*n);
+p.cash=-20;assert.equal(p.cash,0);assert.deepEqual(game.options().map(x=>x.k),['kela','find']);
+assert.throws(()=>game.resolve({k:'beer'}));p.aid=true;assert.deepEqual(game.options().map(x=>x.k),['find']);assert.equal(p.cash,0);doIt('find');let n=p.bottles;assert.deepEqual(game.options().map(x=>x.k),['return']);doIt('return');assert.equal(p.cash,20*n);
 game.turn=41;game.advance();assert(p.box);p.cash=31000;doIt('rent');assert(!p.box);
 let seen=new Set(),boxes=0;
 for(let i=0;i<5000;i++){

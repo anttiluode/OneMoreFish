@@ -24,6 +24,14 @@ const lines={
  call:['Are you busy? I could be quiet at yours.','Do you remember when Friday was different?','Is your heating on? Just asking romantically.'],
  answer:['Come over. Bring your own chair.','Joo. I was just about to do nothing.','Give me ten minutes. I’ve just sat down.','I know. It’s been that sort of year.']
 };
+// Enforce nonnegative integer cents for every source of debits.
+for(const p of people){
+ let balance=p.cash;
+ Object.defineProperty(p,'cash',{enumerable:true,get(){return balance},set(v){
+  if(!Number.isSafeInteger(v))throw Error('Invalid amount');
+  balance=Math.max(0,v)
+ }})
+}
 class Life{
  constructor(){this.turn=0;this.actor=people[0];this.where=6;this.weather='Rain';this.ledger='Rent due in 7 days';this.history=[];this.visitor=people[2];this.event='The jukebox takes coins. Nobody has touched it since June.'}
  get day(){return 1+Math.floor((this.turn+4)/6)}
@@ -57,6 +65,7 @@ class Life{
   if(p.box&&p.cash>=28500)add('rent',p.id,'Get a flat for €285');
   if(p.bottles)add('return',13,'Redeem '+p.bottles+' bottles');
   add('find',8,'Collect empty bottles');
+  if(!p.cash)return a.filter(m=>p.bottles?m.k==='return':m.k==='find'||m.k==='kela');
   add('beer',6,'Meet '+f.name+' at the bar, beer €4.50');
   add('call',p.box?8:p.id,'Call '+f.name);
   add('visit',f.box?8:f.id,'Visit '+f.name);
@@ -76,6 +85,7 @@ class Life{
   return (p.cash<450&&(find('return')||find('find')))||find('rent')||(Math.random()<.37&&find('kela'))||(p.food<2&&find('store'))||(Math.random()<p.scroll*.025&&find('phone'))||(Math.random()<.23&&find('beer'))||pick(a)
  }
  resolve(m){
+  if(!this.actor.cash&&!this.options().some(o=>o.k===m.k))throw Error('Broke: income action required');
   let p=this.actor,f=m.friend,k=m.k,old=p.cash,tag='',v=null,msg='',item;
   p.last=k;this.where=m.d;
   switch(k){

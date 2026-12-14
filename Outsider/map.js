@@ -40,7 +40,7 @@ function spawn(p,n){p.tile=n;[p.x,p.y]=xy(n);p.dir=0;p.path=[]}
 people.forEach((p,i)=>spawn(p,i===0?towns[6].center:i===2?towns[6].center+2:towns[i].center));
 function move(p,dt){
  let n=p.path[0];if(n===undefined)return;
- let [x,y]=xy(n),a=x-p.x,b=y-p.y,k=Math.hypot(a,b),step=dt*3.25;
+ let [x,y]=xy(n),a=x-p.x,b=y-p.y,k=Math.hypot(a,b),step=dt*4.05;
  p.dir=a>0?1:a<0?-1:b<0?2:0;
  if(k<=step){p.tile=p.path.shift();p.x=x;p.y=y}else{p.x+=a*step/k;p.y+=b*step/k}
 }

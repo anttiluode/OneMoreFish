@@ -2,7 +2,7 @@ function update(){
  let p=g.actor;
  $('#info').innerHTML='<b>'+p.name+' &nbsp; <i>'+euro(p.cash)+'</i></b><small>'+(p.box?'CARDBOARD BOX':'FLAT '+(p.id+1))+' &nbsp; / &nbsp; FEED '+p.scroll+' &nbsp; / &nbsp; '+p.bottles+' empties &nbsp; / &nbsp; '+p.beers+' beers</small><small>'+g.ledger+'</small>';
  $('#clock').innerHTML='Day '+g.day+' &nbsp; '+String(g.hour).padStart(2,'0')+':00<small>'+g.weather+' &nbsp; / &nbsp; '+(walk?'Walking':g.where===10&&[1,2].includes(p.id)?'Cemetery':venues[g.where])+'</small>';
- $('#scene').textContent=g.event;
+ $('#scene').textContent=g.event;$('footer').textContent='M map · V voice · A '+(audio?['Waltz','Bar','Lament'][mood()]:'music')+' · H clean · T transcript · Space pause';
  $('#status').textContent=(paused?'PAUSED':mode)+'  /  '+count+' Qwen lines  ·  '+chooses+' choices  '+pending;
 }
 let last=performance.now();
@@ -23,7 +23,7 @@ async function request(p,extra){
  try{
  let state=p.id===4?'Working the Kela desk':euro(p.cash)+', '+p.bottles+' bottles, '+(p.box?'sleeping in a box':'rented flat')+', food '+p.food+'/9, phone habit '+p.scroll+'/24. '+(p.aid?'Received support.':'No support yet.');
  if(p.job!==undefined)state+=' Errand: '+errands[p.job][4];
- let r=await fetch('/think',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:p.name,bio:p.bio,state,memory:p.mem.join(' '),scene:venues[g.where]+', '+g.weather+', '+g.hour+':00. '+g.event,...extra}),signal:AbortSignal.timeout(60000)});
+ let r=await fetch('/think',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:p.name,bio:p.bio,state,memory:p.mem.slice(-3).join(' '),scene:venues[g.where]+', '+g.weather+', '+g.hour+':00. '+g.event,...extra}),signal:AbortSignal.timeout(60000)});
  if(!r.ok)throw Error('HTTP '+r.status);return await r.json()
  }catch(e){log('Fallback • '+e.message);return {}}
  finally{pending=''}
@@ -35,14 +35,14 @@ async function say(p,line,source){
  if(voice&&window.speechSynthesis){
  let a=new SpeechSynthesisUtterance(line);a.lang='en-GB';a.pitch=[.86,1.13,.68,1.01,1.21][p.id];speechSynthesis.cancel();speechSynthesis.speak(a)
  }
- await sleep(Math.max(4.5,line.length*.067));talker=null
+ await sleep(Math.max(3.35,line.length*.056));talker=null
 }
 async function choose(p,options,defaultItem){
  let a=options.slice();
  for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
- let r=await request(p,{options:a.map(m=>m.label)});
+ let r=a.length===1?{}:await request(p,{options:a.map(m=>m.label)});
  await sleep(0);
- let choice=a[r.index]||defaultItem;
+ let choice=a.length===1?a[0]:a[r.index]||defaultItem;
  if(a[r.index])chooses++;
  routeSource=a[r.index]?'Qwen':'Local';
  log(routeSource+' • '+p.name+' chose '+choice.label);
@@ -53,21 +53,37 @@ async function travel(p,n){
  while(p.path.length)await sleep(.08);
  goal=null;walk=0
 }
+const recent=[];
+function normalize(line){return (line||'').toLowerCase().replace(/[^a-z0-9äö]+/g,' ').trim()}
+function echo(line,event){
+ let a=normalize(line);if(!a)return true;
+ return recent.concat(normalize(event)).some(b=>{
+ if(a===b||a.length>16&&b.includes(a))return true;
+ let x=new Set(a.split(' ')),y=new Set(b.split(' '));
+ return x.size>=5&&[...x].filter(k=>y.has(k)).length/Math.max(x.size,y.size)>.76
+ })
+}
 async function chat(p,v,reason,turns){
- let previous='';
+ let showing=Promise.resolve(),previous='';
  for(let i=0;i<turns;i++){
  let who=i%2?v:p,other=who===p?v:p;
- let result=await request(who,{last:previous||reason,to:other?.name||'yourself'});
+ let result=await request(who,{last:previous,to:other?.name||'yourself'});
+ await showing;
+ if(echo(result.line,reason))result.line='';
  let line=result.line||(i===0&&localTalk[g.tag]?pick(localTalk[g.tag]):i===0&&lines[g.tag]?pick(lines[g.tag]):who.id===4?'Please take a number. Even if you already have one.':pick(lines.answer));
- await say(who,line,result.line?'Qwen':online?'Written fallback':'Written');
- g.remember(p,who.name+': '+line);if(v&&v.id<4)g.remember(v,who.name+': '+line);
+ if(echo(line,reason))line=pick(lines.answer.filter(s=>!echo(s,reason)))||'No niin.';
+ recent.push(normalize(line));if(recent.length>10)recent.shift();
+ showing=say(who,line,result.line?'Qwen':online?'Written fallback':'Written');
+
  previous=who.name+': '+line
  }
+ await showing;
+ if(v&&v.id<4)g.remember(v,reason);
  $('#speaker').textContent='';$('#caption span').textContent=''
 }
 async function explore(p,d,v){
  let h=towns[d],remaining=h.spots.slice(),round=0;
- while(remaining.length){
+ while(remaining.length&&p.cash>0){
  let a=[];
  for(let s of remaining){
  let [x,y]=xy(s.at);
@@ -84,10 +100,22 @@ async function explore(p,d,v){
  g.event=routeSource+' • '+p.name+' → '+errand[m.s.key][m.i];
  if(v&&v.id<4){v.path=pathTo(v.tile,m.s.at+(m.s.x<h.x+8?2:-2))}
  await travel(p,m.s.at);p.dir=2;
- await sleep(1.7);
+ await sleep(1.1);
  g.event=incident(p,m.s.key,m.i,d);g.tag=m.s.key;
- let job=sideJob(p,d,m.s.key);if(job)g.event+=' '+job;g.remember(p,g.event);log(p.name+' · '+g.event);
- await chat(p,v,g.event,v?2:1);await sleep(1)
+ let job=p.cash?sideJob(p,d,m.s.key):'';if(job)g.event+=' '+job;g.remember(p,g.event);log(p.name+' · '+g.event);
+ if(!p.cash)break;
+ await chat(p,v,g.event,v?2:1);await sleep(.5)
+ }
+}
+async function recover(p){
+ guest=null;
+ let denied=false;
+ while(!p.cash){
+ let options=g.options();
+ let m=options.find(x=>x.k==='return')||(!denied&&options.find(x=>x.k==='kela'))||options.find(x=>x.k==='find');
+ g.event=p.name+' • €0.00 → '+m.label;
+ log(g.event);await travel(p,towns[m.d].spots[m.k==='kela'?2:m.k==='find'?3:0].at);
+ g.resolve(m);denied=true;log(g.event);await sleep(2);
  }
 }
 async function episode(){
@@ -101,6 +129,7 @@ async function episode(){
  await explore(g.actor,6,g.visitor);
  for(;;){
  let p=g.actor;guest=null;
+ if(!p.cash)await recover(p);
  let loc=zones[p.tile];if(loc>=0)g.where=loc;
  g.event=p.name+' at '+venues[g.where]+'. Where next?';
  let a=g.options();
@@ -123,30 +152,20 @@ async function episode(){
  if(m.k==='errand'||m.k==='walk'){g.where=m.d;g.visitor=null;g.event=m.label;g.tag='bench'}else g.resolve(m);log(p.name+' · '+g.event);let v=g.visitor;
  if(m.k!=='call')guest=v;
  if(v?.id===4)spawn(v,h.center+2);
- await chat(p,v,g.event,v?3:1);
- await explore(p,m.d,m.k==='call'?null:v);
+ if(!p.cash)await recover(p);
+ else await chat(p,v,g.event,v?3:1);
+ if(g.where===m.d)await explore(p,m.d,m.k==='call'?null:v);
+ if(!p.cash)await recover(p);
  g.advance()
  }
 }
 let skip=false;
-function sound(){
- if(audio){audio.close();audio=null;return}
- audio=new AudioContext();let b=audio.createBuffer(1,audio.sampleRate*4,audio.sampleRate),samples=b.getChannelData(0);
- for(let i=0;i<samples.length;i++)samples[i]=Math.random()*.06-.03;
- let src=audio.createBufferSource(),filter=audio.createBiquadFilter();filter.frequency.value=1300;src.buffer=b;src.loop=true;src.connect(filter).connect(audio.destination);src.start()
-}
-setInterval(()=>{
- if(!audio||paused)return;
- let o=audio.createOscillator(),v=audio.createGain(),now=audio.currentTime;
- o.type='triangle';o.frequency.value=pick([110,164.81,220,246.94,261.63,329.63]);v.gain.setValueAtTime(.0001,now);v.gain.linearRampToValueAtTime(.04,now+.12);v.gain.exponentialRampToValueAtTime(.0001,now+4);
- o.connect(v).connect(audio.destination);o.start();o.stop(now+4)
-},2000);
 onkeydown=e=>{
  if(e.repeat)return;
  switch(e.key.toLowerCase()){
  case 'm':wide=!wide;break;
  case 'd':skip=true;break;
- case ' ':paused=!paused;break;
+ case ' ':paused=!paused;if(audio)paused?audio.suspend():audio.resume();break;
  case 't':showLog=!showLog;$('#log').textContent=showLog?g.history.slice().reverse().join('\n\n'):'';break;
  case 'h':document.body.classList.toggle('clean');break;
  case 'a':sound();break;
