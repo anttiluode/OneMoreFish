@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One More Fish • Lake Kuha, Finland</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#102640;color:white;font:600 clamp(12px,1vw,22px) system-ui,sans-serif}
+canvas{display:block;width:100vw;height:100vh}
+header,footer,#lower,#news,#end{position:absolute;display:flex;align-items:center}
+header{left:2%;right:2%;top:3%;justify-content:space-between;text-shadow:0 2px 6px #18305299}
+h1{font:italic 1000 2.45em/1 system-ui;letter-spacing:-.06em;margin:0;text-shadow:0 .09em #143457,0 .14em .22em #14253799}
+h1 em{color:#ffdc76}small{display:block;letter-spacing:.16em;font-size:.73em;font-weight:800;text-transform:uppercase;margin-top:.38em}
+#panel,#news,article,#mode{background:#071d35e8;border:1px solid #cae7ff42;box-shadow:0 5px 16px #132f4d25;border-radius:1em}
+#panel{display:flex;gap:1.55em;padding:.6em 1.4em .9em}b{font-size:1.32em}#panel small,article small{color:#adccdf;margin-bottom:.18em}
+#news{top:14%;left:50%;transform:translateX(-50%);flex-direction:column;padding:.75em 1.6em;transition:opacity .4s;text-align:center;pointer-events:none}
+#news small{color:#ffdc76;margin:0 0 .3em}
+footer{bottom:4.7%;left:2%;width:96%;gap:.65em}
+article{flex:1;padding:.6em 1em .82em;position:relative;min-width:0}
+article b{color:var(--c)}article span{float:right;line-height:1.8}
+article small{display:flex;justify-content:space-between;letter-spacing:.07em;margin:.2em 0 .6em}
+i{display:block;border-radius:1em;background:#93b1cc40;height:.38em;overflow:hidden}
+u{display:block;height:100%;background:var(--c)}
+#lower{bottom:.6%;left:2%;right:2%;justify-content:space-between;text-shadow:0 1px 5px #071d35;font-size:.83em}
+#mode{padding:.15em .7em;border-radius:1em}
+#end{inset:0;background:#051b34b8;flex-direction:column;justify-content:center;text-align:center;gap:1em;font-size:1.35em}
+#end h1{font-size:3.6em}#end[hidden],.clean header,.clean footer,.clean #lower,.clean #news{display:none}
+@media(max-aspect-ratio:6/5){body{font-size:1.6vw}footer{display:grid;grid-template-columns:1fr 1fr}#panel{gap:.7em}#news{top:11%}}
+</style>
+<canvas></canvas>
+<header><div><h1>ONE MORE <em>FISH</em></h1><small>Lake Kuha &nbsp; / &nbsp; Finland • 2186</small></div><div id="panel"></div></header>
+<div id="news"></div><footer></footer>
+<div id="lower"><div id="mode"></div><div id="keys"></div></div>
+<div id="end" hidden></div>
+<script src="world.js"></script><script src="show.js"></script></html>
