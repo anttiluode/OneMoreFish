@@ -12,13 +12,30 @@ gate = threading.Lock()
 def boot(args):
     global mode, model, tok, qwen
     try:
+        import os
+        mode='IMPORTING TORCH'
+        print(mode, flush=True)
         import qwen
+        print('Device',qwen.pick_device(args.device),flush=True)
+        if args.model==qwen.MODEL:
+            from huggingface_hub import snapshot_download
+            mode='CHECKING CACHE'
+            try:
+                cached=snapshot_download(args.model,revision=qwen.REVISION,local_files_only=True)
+                if (Path(cached)/'config.json').exists() and list(Path(cached).glob('*.safetensors')):
+                    args.model=cached
+            except FileNotFoundError:
+                pass
+            except Exception as exc:
+                print('Cache lookup', exc,flush=True)
+        mode='DOWNLOADING QWEN' if args.model==qwen.MODEL else 'LOADING WEIGHTS'
+        print(mode,args.model,flush=True)
         loaded, tok = qwen.load(args.model, revision=qwen.REVISION if args.model == qwen.MODEL else None, device=args.device)
         model = loaded
         mode = 'QWEN ONLINE'
         print(mode, model.device, flush=True)
     except Exception:
-        mode = 'LOAD FAILED'
+        mode = 'LOAD FAILED • SEE TERMINAL'
         traceback.print_exc()
 
 
@@ -38,10 +55,10 @@ def think(job):
     base = f"""You are {name}, an adult in a fictional Finnish town with no jobs. {job['bio']}
 Your life now: {job['state']}
 Recent memories: {job['memory']}
-Today: {job['scene']}"""
+Current location and event: {job['scene']}"""
     options = job.get('options')
     if options:
-        prompt = base+'\nChoose your next move. Return just one number.\n'+'\n'.join(f'{i+1}. {s}' for i,s in enumerate(options))
+        prompt = base+'\nPick the most useful or interesting next move. Consider your money, recent experiences and people nearby. Avoid repeating yourself. Return just one option number.\n'+'\n'.join(f'{i+1}. {s}' for i,s in enumerate(options))
         raw = qwen.reply(model,tok,[prompt],max_new_tokens=8)[0]
         m = re.search(r'\b(\d+)\b',raw)
         idx = int(m[1])-1 if m else -1
@@ -67,11 +84,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def log_message(self, fmt, *args):
+        if self.path!='/status':
+            super().log_message(fmt,*args)
+
     def do_GET(self):
         path=self.path.split('?')[0]
         if path=='/status':
             return self.send(dict(mode=mode,ready=model is not None))
-        file={'/':'index.html','/index.html':'index.html','/town.js':'town.js','/life.js':'life.js'}.get(path)
+        file={'/':'index.html','/index.html':'index.html','/map.js':'map.js','/pixels.js':'pixels.js','/town.js':'town.js','/life.js':'life.js'}.get(path)
         if file:
             return self.send((root/file).read_bytes(),'text/html' if file.endswith('html') else 'text/javascript')
         self.send_error(404)

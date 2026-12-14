@@ -26,14 +26,14 @@ const lines={
 };
 class Life{
  constructor(){this.turn=0;this.actor=people[0];this.where=6;this.weather='Rain';this.ledger='Rent due in 7 days';this.history=[];this.visitor=people[2];this.event='The jukebox takes coins. Nobody has touched it since June.'}
- get day(){return 1+Math.floor(this.turn/6)}
+ get day(){return 1+Math.floor((this.turn+4)/6)}
  get month(){return 1+Math.floor(this.turn/42)}
  get hour(){return [8,11,14,17,20,23][(this.turn+4)%6]}
  remember(p,s){p.mem.push(s);if(p.mem.length>7)p.mem.shift()}
  advance(){
   this.turn++;
   if(this.turn%3===0)this.weather=pick(['Rain','Snow','Rain','Overcast','Mist']);
-  if(this.turn%6===0)for(let p of people){
+  if((this.turn+4)%6===0)for(let p of people){
    p.food=Math.max(0,p.food-1);
    if(p!==this.actor){
     if(Math.random()<.54&&!p.aid){p.cash+=37000;p.aid=true;this.remember(p,'Kela paid me this month.')}
@@ -42,7 +42,7 @@ class Life{
   }
   if(this.turn%42===0)for(let p of people){
    let bill=p.box?1200:33800;
-   p.aid=false;p.attempt=0;
+   p.aid=false;p.attempt=0;p.copy=p.ticket=false;
    let missed=p.cash<bill;p.cash=Math.max(0,p.cash-bill);
    if(missed)p.box=true;
    let s=missed?'Bankrupt. My address is a cardboard box under the railway.':'Paid '+euro(bill)+' for '+(p.box?'the phone.':'rent, heat and phone.');
